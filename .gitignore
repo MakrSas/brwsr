@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+.swiftpm/
+.local/
+dist/
+*.xcuserstate
+xcuserdata/
+*.profraw
+*.dSYM
+.build-package.*/
+__pycache__/

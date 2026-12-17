@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "Quiet Reader",
+  "description": "Toggle a comfortable reading width for an article after you press its action.",
+  "version": "1.0",
+  "permissions": ["activeTab", "scripting"],
+  "action": {"default_title": "Quiet Reader", "default_popup": "popup.html"}
+}
