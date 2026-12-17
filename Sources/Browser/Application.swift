@@ -71,8 +71,18 @@ final class Application: NSObject, NSApplicationDelegate {
         for window in windows { window.window?.close() }
         addons = nil
         ephemeralStore = nil
-        try await Task.sleep(for: .milliseconds(260))
-        try await WKWebsiteDataStore.remove(forIdentifier: id)
+        // The network process may still be releasing the popup's store.
+        // Retry only this test profile and only while WebKit reports it busy.
+        for attempt in 0..<18 {
+            try await Task.sleep(for: .milliseconds(220))
+            do {
+                try await WKWebsiteDataStore.remove(forIdentifier: id)
+                return
+            } catch {
+                let reason = error as NSError
+                guard reason.domain == "WKWebSiteDataStore", reason.code == 1, attempt < 17 else { throw error }
+            }
+        }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {

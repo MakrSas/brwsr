@@ -170,6 +170,23 @@ enum SmokeTest {
         if let path = Bundle.main.url(forResource: "QuietReader", withExtension: nil) {
             try await addons.install(from: path) { $0.name == "Quiet Reader" }
             try check(addons.contexts.count == 1, "bundled action extension loads")
+            guard let context = addons.contexts.values.first, let tab = window.active, let view = tab.page,
+                  let action = context.action(for: tab), action.presentsPopup,
+                  let popup = action.popupWebView else { throw Failure("extension popup missing") }
+            context.userGesturePerformed(in: tab)
+            try await wait("bundled popup document") { !popup.isLoading && popup.url != nil }
+            let state = try await popup.callAsyncJavaScript("""
+                document.querySelector("button").click();
+                const status = document.getElementById("status");
+                for (let i = 0; i < 80; ++i) {
+                    if (status.textContent) return status.textContent;
+                    await new Promise(resolve => setTimeout(resolve, 50));
+                }
+                return "timeout";
+                """, arguments: [:], in: nil, contentWorld: .page) as? String
+            let applied = try await view.evaluateJavaScript("!!document.getElementById('quiet-reader-style')") as? Bool
+            action.closePopup()
+            try check(applied == true && state == "Готово", "Quiet Reader styles active document")
             if let item = library.extensions.first { addons.remove(item) }
         } else { throw Failure("missing bundled sample") }
         window.window?.performClose(nil)

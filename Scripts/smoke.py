@@ -7,6 +7,8 @@ from pathlib import Path
 import subprocess
 import sys
 import threading
+import tempfile
+import re
 from raster import png
 
 
@@ -48,6 +50,12 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
 for line in process.stdout.splitlines():
     if line.startswith("CAPTURE ") and os.environ.get("BRWSR_CAPTURE") == "1":
         _, name, width, height, raw = line.split(" ", 4)
+        target = Path(raw)
+        if (not re.fullmatch(r"[a-z]+", name)
+                or not re.fullmatch(r"brwsr-[0-9A-Fa-f-]{36}\.rgba", target.name)
+                or target.parent.resolve() != Path(tempfile.gettempdir()).resolve()
+                or target.is_symlink() or not target.is_file()):
+            raise ValueError("Invalid self-check output path")
         folder = root / ".local"
         folder.mkdir(exist_ok=True)
         (folder / f"{name}.png").write_bytes(png(Path(raw).read_bytes(), int(width), int(height)))

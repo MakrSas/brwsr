@@ -209,10 +209,13 @@ final class Library {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.png, .jpeg, .heic, .icns, .tiff]
         panel.prompt = "Выбрать"
-        guard panel.runModal() == .OK, let url = panel.url,
-              let image = NSImage(contentsOf: url), image.isValid else { return }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
         guard let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize,
               size > 0, size <= 15_000_000 else { warning = "Выбери изображение до 15 МБ"; return }
+        guard let image = NSImage(contentsOf: url), image.isValid else {
+            warning = "Не удалось открыть выбранное изображение."
+            return
+        }
         do {
             try Data(contentsOf: url).write(to: directory.appendingPathComponent("DockImage"), options: .atomic)
             setIcon(.custom)

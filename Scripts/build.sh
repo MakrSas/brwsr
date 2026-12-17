@@ -23,6 +23,11 @@ mkdir -p "$BUNDLE/Contents/MacOS" "$RES"
 swift build -c "$CONFIGURATION" -j "${JOBS:-3}" --product brwsr
 BIN=$(swift build -c "$CONFIGURATION" --show-bin-path)
 install -m 755 "$BIN/brwsr" "$BUNDLE/Contents/MacOS/brwsr"
+if [[ "$CONFIGURATION" == release ]]; then
+    # Strip local linker records before signing. They can otherwise include
+    # the full path of a developer's checkout and private build directory.
+    xcrun strip -S -x "$BUNDLE/Contents/MacOS/brwsr"
+fi
 install -m 644 Assets/Info.plist "$BUNDLE/Contents/Info.plist"
 if [[ "${BRWSR_QA:-0}" == 1 ]]; then
     plutil -replace CFBundleIdentifier -string io.github.makrsas.brwsr.qa "$BUNDLE/Contents/Info.plist"
@@ -43,6 +48,16 @@ plutil -lint "$BUNDLE/Contents/Info.plist"
 codesign --force --sign - --timestamp=none "$BUNDLE"
 codesign --verify --strict --verbose=2 "$BUNDLE"
 ditto -c -k --norsrc --keepParent "$BUNDLE" "$STAGE/$APP_NAME.zip"
+if [[ "$CONFIGURATION" == release ]]; then
+    python3 - "$STAGE/$APP_NAME.zip" <<'PYTHON'
+import sys
+import zipfile
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    for name in archive.namelist():
+        if b"/Users/" in archive.read(name) or name.startswith("__MACOSX/"):
+            raise SystemExit(f"Unexpected local build metadata in {name}")
+PYTHON
+fi
 # Only replace this script's generated bundle, never an installed app.
 if [[ -e "$APP" ]]; then mv "$APP" "$STAGE/previous.app"; fi
 mv "$BUNDLE" "$APP"

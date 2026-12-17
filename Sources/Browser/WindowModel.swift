@@ -57,8 +57,6 @@ final class WindowModel: NSObject, NSWindowDelegate, WKWebExtensionWindow {
         w.tabbingMode = .disallowed
         w.contentMinSize = .init(width: 720, height: 470)
         w.delegate = self
-        w.center()
-        if let position = app?.cascadePoint, show { app?.cascadePoint = w.cascadeTopLeft(from: position) }
         window = w
         extensions?.controller.didOpenWindow(self)
         if let state, !state.pages.isEmpty {
@@ -73,6 +71,16 @@ final class WindowModel: NSObject, NSWindowDelegate, WKWebExtensionWindow {
         let host = NSHostingController(rootView: BrowserRoot(model: self))
         host.sizingOptions = []
         w.contentViewController = host
+        // NSHostingController may initially report the minimum fitting size.
+        // Set the actual first window frame only after the controller is attached.
+        let available = (w.screen ?? NSScreen.main)?.visibleFrame.size ?? .init(width: 1280, height: 840)
+        w.setContentSize(.init(width: max(720, min(1180, available.width - 92)),
+                               height: max(470, min(770, available.height - 65))))
+        w.center()
+        if let position = app?.cascadePoint, show {
+            let first = NSPoint(x: w.frame.minX, y: w.frame.maxY)
+            app?.cascadePoint = w.cascadeTopLeft(from: position == .zero ? first : position)
+        }
         if show {
             w.makeKeyAndOrderFront(nil)
         } else {
