@@ -49,6 +49,9 @@ final class WindowModel: NSObject, NSWindowDelegate, WKWebExtensionWindow {
         w.title = Brand.name
         w.isReleasedWhenClosed = false
         w.titleVisibility = .hidden
+        w.isOpaque = false
+        w.backgroundColor = .clear
+        w.hasShadow = true
         w.titlebarAppearsTransparent = true
         w.titlebarSeparatorStyle = .none
         w.tabbingMode = .disallowed

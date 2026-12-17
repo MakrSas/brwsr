@@ -28,13 +28,18 @@ extension View {
     }
 }
 
+extension View {
+    @ViewBuilder func barSurface(_ prefs: Preferences) -> some View {
+        if prefs.surface == .aero || prefs.surface == .blur { self }
+        else { chrome(prefs) }
+    }
+}
+
 struct SymbolButton: View {
     let icon: String
     let tooltip: String
     let action: () -> Void
     var size: CGFloat = 30
-    @State private var hovered = false
-    @Environment(\.isEnabled) private var enabled
     init(_ icon: String, _ tooltip: String, size: CGFloat = 30, action: @escaping () -> Void) {
         self.icon = icon
         self.tooltip = tooltip
@@ -43,18 +48,13 @@ struct SymbolButton: View {
     }
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: icon)
-                .font(.system(size: min(14, size * 0.47), weight: .medium))
-                .frame(width: size, height: size)
-                .contentShape(Rectangle())
-                .background(.primary.opacity(hovered && enabled ? 0.085 : 0),
-                            in: RoundedRectangle(cornerRadius: size * 0.28))
-        }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
-        .help(tooltip)
-        .accessibilityLabel(tooltip)
+        Button(tooltip, systemImage: icon, action: action)
+            .labelStyle(.iconOnly)
+            .buttonStyle(.borderless)
+            .controlSize(size < 22 ? .small : .regular)
+            .frame(width: size, height: size)
+            .help(tooltip)
+            .accessibilityLabel(tooltip)
     }
 }
 

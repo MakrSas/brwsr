@@ -53,6 +53,26 @@ enum SmokeTest {
         try check(Bundle.main.image(forResource: "AppIcon") != nil, "layered app icon")
         try await Task.sleep(for: .milliseconds(420))
         try capture(host, name: "home")
+        func find(_ node: NSView, _ id: String) -> NSView? {
+            if node.identifier?.rawValue == id { return node }
+            for child in node.subviews { if let match = find(child, id) { return match } }
+            return nil
+        }
+        let material = find(host, "brwsr.desktopMaterial") as? NSVisualEffectView
+        let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+        try check(window.window?.isOpaque == false && window.window?.titlebarAppearsTransparent == true &&
+                  (reduced || (material?.blendingMode == .behindWindow && material?.state == .active &&
+                               material?.material == .titlebar)), "native Aero WindowServer backdrop or reduced transparency")
+        guard let addressField = find(host, "brwsr.address") as? NSSearchField,
+              let editor = addressField.delegate as? AddressField.Coordinator else { throw Failure("address field") }
+        try check(addressField.maximumRecents == 0, "native address field without saved recent queries")
+        let currentPolicy = Naming.policy()
+        if !currentPolicy.offersIntelligence {
+            library.preferences.nameMode = .intelligent
+            let reopened = try Library(directory: library.directory)
+            try check(currentPolicy.effective(reopened.preferences.nameMode) == .context,
+                      "stored opt-in does not bypass unavailable system or language")
+        }
 
         let sample = library.directory.appendingPathComponent("Fixture")
         try FileManager.default.createDirectory(at: sample, withIntermediateDirectories: true)
@@ -69,7 +89,10 @@ enum SmokeTest {
         try check(addons.contexts.count == 1, "extension review and load")
 
         library.preferences.nameMode = .context
-        window.navigate(base.absoluteString)
+        let input = NSTextView()
+        input.string = base.absoluteString
+        try check(editor.control(addressField, textView: input,
+                                doCommandBy: #selector(NSResponder.insertNewline(_:))), "submit through native address field")
         try await wait("address → WKWebView") { initial.title == "Local fixture" && !initial.isLoading }
         guard let page = initial.page else { throw Failure("missing WebKit view") }
         let probe = try await page.evaluateJavaScript("document.documentElement.dataset.brwsrProbe") as? String
@@ -120,6 +143,13 @@ enum SmokeTest {
         library.preferences.surface = .opaque
         try await Task.sleep(for: .milliseconds(350))
         try capture(host, name: "bottom")
+        try await wait("opaque mode removes backdrop") {
+            guard let backdrop = find(host, "brwsr.desktopMaterial") else { return true }
+            return backdrop.isHiddenOrHasHiddenAncestor || backdrop.alphaValue < 0.01 || backdrop.window == nil
+        }
+        library.preferences.surface = .glass
+        try await Task.sleep(for: .milliseconds(260))
+        try capture(host, name: "glass")
         library.preferences.restoreSession = true
         library.saveSession([window.snapshot()].compactMap { $0 })
         let reloaded = try Library(directory: library.directory)

@@ -53,24 +53,9 @@ def retina_tiff(raw, width, height):
     return header + directory + trailer + rgb
 
 
-def icns(folder):
-    sizes = {b"icp4": 16, b"icp5": 32, b"icp6": 64, b"ic07": 128, b"ic08": 256,
-             b"ic09": 512, b"ic10": 1024, b"ic11": 32, b"ic12": 64, b"ic13": 256, b"ic14": 512}
-    entries = bytearray()
-    for tag, size in sizes.items():
-        raw = (folder / f"{size}.rgba").read_bytes()
-        if not any(raw):
-            raise ValueError(f"Empty app icon at {size}x{size}")
-        data = png(raw, size, size)
-        entries += tag + struct.pack(">I", len(data) + 8) + data
-    return b"icns" + struct.pack(">I", len(entries) + 8) + entries
-
-
 if __name__ == "__main__":
     src, dst = map(Path, sys.argv[1:3])
-    if dst.suffix == ".icns":
-        dst.write_bytes(icns(src))
-    elif dst.suffix == ".tiff":
+    if dst.suffix == ".tiff":
         dst.write_bytes(retina_tiff(src.read_bytes(), *map(int, sys.argv[3:])))
     else:
         dst.write_bytes(png(src.read_bytes(), *map(int, sys.argv[3:])))

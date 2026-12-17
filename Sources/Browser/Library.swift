@@ -4,7 +4,7 @@ import SwiftUI
 
 enum Brand {
     static let name = "brwsr"
-    static let identifier = "io.github.makrsas.brwsr"
+    static let identifier = Bundle.main.bundleIdentifier ?? "io.github.makrsas.brwsr"
     static let version = "0.1.0"
 }
 
@@ -20,7 +20,7 @@ enum Theme: String, Codable, CaseIterable {
 }
 
 enum Surface: String, Codable, CaseIterable {
-    case glass = "Liquid Glass", blur = "Размытие", opaque = "Непрозрачная"
+    case aero = "Aero", glass = "Liquid Glass", blur = "Размытие", opaque = "Непрозрачная"
 }
 
 enum Palette: String, CaseIterable, Codable {
@@ -56,7 +56,7 @@ enum IconChoice: String, Codable, CaseIterable {
 struct Preferences: Codable {
     var theme: Theme = .automatic
     var palette: Palette = .coral
-    var surface: Surface = .glass
+    var surface: Surface = .aero
     var layout: Layout = .top
     var icon: IconChoice = .standard
     var engine: SearchProvider = .duck

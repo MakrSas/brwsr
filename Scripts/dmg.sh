@@ -2,7 +2,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
-APP="$ROOT/dist/brwsr.app"
+unset DYLD_LIBRARY_PATH DYLD_FALLBACK_LIBRARY_PATH
+OUT="$ROOT/dist"
+if [[ "${BRWSR_RELEASE_DIR:-0}" == 1 ]]; then OUT="$OUT/Release"; fi
+APP="$OUT/brwsr.app"
 test -x "$APP/Contents/MacOS/brwsr"
 python3 -c 'import ds_store, mac_alias' || {
     echo 'Install the build-only tools per README.md first.' >&2
@@ -43,6 +46,6 @@ codesign --verify --strict --verbose=2 "$MOUNT/brwsr.app"
 python3 Scripts/smoke.py "$MOUNT/brwsr.app"
 hdiutil detach "$MOUNT"
 MOUNTED=false
-mv -f "$STAGE/brwsr.dmg" "$ROOT/dist/brwsr.dmg"
-(cd dist && shasum -a 256 brwsr.dmg brwsr.zip > SHA256SUMS)
-echo "Verified dist/brwsr.dmg and wrote dist/SHA256SUMS"
+mv -f "$STAGE/brwsr.dmg" "$OUT/brwsr.dmg"
+(cd "$OUT" && shasum -a 256 brwsr.dmg brwsr.zip > SHA256SUMS)
+echo "Verified $OUT/brwsr.dmg and wrote $OUT/SHA256SUMS"

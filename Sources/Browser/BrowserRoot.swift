@@ -15,12 +15,7 @@ struct BrowserRoot: View {
         let gap: CGFloat = prefs.compact ? 4 : 7
         let leading: CGFloat = model.fullscreen ? 0 : 79
         ZStack {
-            if model.active?.isHome ?? true { Wallpaper(prefs: prefs, isPrivate: model.isPrivate) }
-            else {
-                Color(nsColor: .windowBackgroundColor)
-                LinearGradient(colors: [prefs.palette.accent.opacity(0.13), .clear, .clear],
-                               startPoint: .topTrailing, endPoint: .bottomLeading)
-            }
+            WindowSurface(model: model)
             VStack(spacing: gap) {
                 if topTabs {
                     TabStrip(model: model, vertical: false)
@@ -51,6 +46,13 @@ struct BrowserRoot: View {
                             FavoritesBar(model: model)
                         }
                         PageContainer(model: model)
+                            .background {
+                                if model.active?.isHome ?? true {
+                                    Wallpaper(prefs: prefs, isPrivate: model.isPrivate)
+                                } else { Color(nsColor: .textBackgroundColor) }
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: prefs.radius * 0.68, style: .continuous))
+                            .shadow(color: .black.opacity(prefs.surface == .aero ? 0.18 : 0.04), radius: 2, y: -0.5)
                             .padding(.leading, sidebar ? 0 : gap)
                             .padding(.trailing, gap)
                     }
@@ -153,15 +155,6 @@ private struct PageFind: View {
 
 private struct NavigationRow: View {
     let model: WindowModel
-    @State private var address = ""
-    @State private var textSelection: TextSelection?
-    @FocusState private var editing: Bool
-    @Environment(\.colorScheme) var scheme
-    private var display: String {
-        guard let tab = model.active else { return "" }
-        return model.prefs.showFullURL ? tab.address : tab.url?.host ?? tab.address
-    }
-
     var body: some View {
         let active = model.active
         let prefs = model.prefs
@@ -171,41 +164,22 @@ private struct NavigationRow: View {
                 Image(systemName: "eyeglasses").font(.title3).padding(.horizontal, 5)
                     .help("Приватное окно")
             }
-            SymbolButton("chevron.left", "Назад  ⌘[", size: ctl) { active?.page?.goBack() }
-                .disabled(active?.canGoBack != true)
-            SymbolButton("chevron.right", "Вперёд  ⌘]", size: ctl) { active?.page?.goForward() }
-                .disabled(active?.canGoForward != true)
+            NavigationSegments(model: model)
+                .frame(width: prefs.compact ? 58 : 70, height: ctl)
             SymbolButton(active?.isLoading == true ? "xmark" : "arrow.clockwise",
                          "Остановить или обновить  ⌘R", size: ctl) { active?.refreshOrStop() }
                 .disabled(active?.isHome != false)
             if prefs.showHome {
                 SymbolButton("house", "На начальную", size: ctl) { active?.goHome() }
             }
-            HStack(spacing: 8) {
-                let icon = active?.isHome == true ? "magnifyingglass" :
-                    (active?.isSecure == true ? "lock.fill" : "exclamationmark.triangle")
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(active?.url?.scheme == "http" ? Color.orange : Color.secondary)
-                    .help(active?.isSecure == true ? "Соединение HTTPS" : "Адрес сайта")
-                TextField("Адрес или поиск", text: $address, selection: $textSelection)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 13.5)).focused($editing)
-                    .onSubmit {
-                        let query = address
-                        editing = false
-                        model.navigate(query)
-                    }
-                    .onExitCommand { editing = false; address = display }
-                    .onChange(of: model.focusTick) { focusAddress() }
-                    .onChange(of: editing) {
-                        if editing { selectText() } else { address = display }
-                    }
-                    .onChange(of: display, initial: true) { if !editing { address = display } }
-                    .onChange(of: model.selectedID) {
-                        address = display
-                        editing = model.active?.isHome == true
-                    }
+            HStack(spacing: 5) {
+                if active?.isHome == false {
+                    Image(systemName: active?.isSecure == true ? "lock.fill" : "exclamationmark.triangle")
+                        .foregroundStyle(active?.url?.scheme == "http" ? Color.orange : Color.secondary)
+                        .help(active?.isSecure == true ? "Соединение HTTPS" : "Проверь адрес и защиту соединения")
+                }
+                AddressField(model: model)
+                    .frame(maxWidth: .infinity, minHeight: prefs.compact ? 26 : 32)
                 if let active, abs(active.zoom - 1) > 0.01 && !active.isHome {
                     Button("\(Int((active.zoom * 100).rounded()))%") { active.changeZoom(1) }
                         .buttonStyle(.plain).font(.caption).help("Сбросить масштаб")
@@ -216,14 +190,7 @@ private struct NavigationRow: View {
                     }.foregroundStyle(model.saved ? prefs.palette.accent : .secondary)
                 }
             }
-            .padding(.horizontal, 10)
-            .frame(minHeight: prefs.compact ? 28 : 33)
-            .background((scheme == .dark ? Color.black.opacity(0.22) : Color.white.opacity(0.71)),
-                        in: RoundedRectangle(cornerRadius: prefs.radius * 0.75))
-            .overlay(RoundedRectangle(cornerRadius: prefs.radius * 0.75)
-                .stroke(editing ? prefs.palette.accent.opacity(0.78) : .primary.opacity(0.12),
-                        lineWidth: editing ? 1.4 : 0.7).allowsHitTesting(false))
-            .padding(.horizontal, 3)
+            .padding(.horizontal, 4)
             if prefs.showDownloadButton {
                 SymbolButton("arrow.down.circle", "Загрузки  ⌘J", size: ctl) { model.panel = .downloads }
                     .overlay(alignment: .topTrailing) {
@@ -241,17 +208,7 @@ private struct NavigationRow: View {
             ActionsMenu(model: model, size: ctl)
         }
         .padding(.horizontal, 7).padding(.vertical, prefs.compact ? 3 : 5)
-        .chrome(prefs)
-        .onAppear { if model.active?.isHome == true { focusAddress() } }
-    }
-
-    private func focusAddress() {
-        editing = true
-        selectText()
-    }
-    private func selectText() {
-        address = model.active?.address ?? ""
-        textSelection = TextSelection(range: address.startIndex..<address.endIndex)
+        .barSurface(prefs)
     }
 }
 
@@ -309,7 +266,7 @@ private struct TabStrip: View {
         }
         .padding(.horizontal, 4)
         .frame(height: vertical ? nil : height + 6)
-        .chrome(model.prefs)
+        .barSurface(model.prefs)
     }
 }
 
