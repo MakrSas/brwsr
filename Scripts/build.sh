@@ -37,9 +37,30 @@ mkdir "$RES/QuietReader"
 for file in manifest.json popup.js popup.html; do
     install -m 644 "Examples/QuietReader/$file" "$RES/QuietReader/$file"
 done
-# Compile the original Icon Composer document into both the layered asset and
-# the compatibility icon using the system compiler, with no redrawing.
-xcrun actool "$ROOT/Assets/AppIcon.icon" --compile "$RES" --platform macosx \
+# The macOS 26 compiler cannot open a document marked as requiring
+# Icon Composer 27's refractivity feature. Use a disposable compatibility
+# copy there. Keep all source SVGs, gradients and appearance variants.
+ICON="$ROOT/Assets/AppIcon.icon"
+if [[ "$(xcrun --sdk macosx --show-sdk-version | cut -d. -f1)" -lt 27 ]]; then
+    ditto --noextattr --norsrc "$ICON" "$STAGE/AppIcon.icon"
+    ICON="$STAGE/AppIcon.icon"
+    python3 - "$ICON/icon.json" <<'PYTHON'
+import json
+from pathlib import Path
+import sys
+doc = Path(sys.argv[1])
+icon = json.loads(doc.read_text())
+features = icon.get("features", [])
+if "refractivity" in features:
+    features.remove("refractivity")
+    if not features:
+        del icon["features"]
+    for group in icon.get("groups", []):
+        group.pop("refractivity", None)
+    doc.write_text(json.dumps(icon))
+PYTHON
+fi
+xcrun actool "$ICON" --compile "$RES" --platform macosx \
     --target-device mac --minimum-deployment-target 15.4 --output-format human-readable-text \
     --app-icon AppIcon --output-partial-info-plist "$STAGE/icons.plist" --warnings --errors
 test -s "$RES/Assets.car"
