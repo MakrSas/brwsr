@@ -44,7 +44,7 @@ with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as server:
     threading.Thread(target=server.serve_forever, daemon=True).start()
     try:
         process = subprocess.run([str(app / "Contents/MacOS/brwsr"), "--self-check",
-                                  str(server.server_port)], capture_output=True, timeout=100, text=True)
+                                  str(server.server_port)], capture_output=True, timeout=180, text=True)
     finally:
         server.shutdown()
 for line in process.stdout.splitlines():

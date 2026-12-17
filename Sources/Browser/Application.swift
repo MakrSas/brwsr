@@ -18,7 +18,7 @@ final class Application: NSObject, NSApplicationDelegate {
     static func main() {
         let delegate = Application()
         let app = NSApplication.shared
-        delegate.inTest = CommandLine.arguments.contains("--self-check")
+        delegate.inTest = CommandLine.arguments.contains("--self-check") || CommandLine.arguments.contains("--self-check-worker")
         app.setActivationPolicy(delegate.inTest ? .accessory : .regular)
         app.delegate = delegate
         withExtendedLifetime(delegate) { app.run() }
@@ -26,12 +26,19 @@ final class Application: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSWindow.allowsAutomaticWindowTabbing = false
+        if inTest && CommandLine.arguments.contains("--self-check") {
+            Task { @MainActor in await SmokeTest.supervise() }
+            return
+        }
         let manager = FileManager.default
         do {
             let directory: URL
             if inTest {
                 directory = manager.temporaryDirectory.appendingPathComponent("Browser-\(UUID().uuidString)")
-                ephemeralStore = WKWebsiteDataStore(forIdentifier: UUID())
+                let id = UUID()
+                print("BRWSR TEMPORARY STORE " + id.uuidString)
+                fflush(nil)
+                ephemeralStore = WKWebsiteDataStore(forIdentifier: id)
             } else {
                 directory = try manager.url(for: .applicationSupportDirectory, in: .userDomainMask,
                                             appropriateFor: nil, create: true).appendingPathComponent(Brand.identifier)
@@ -66,23 +73,11 @@ final class Application: NSObject, NSApplicationDelegate {
         }
     }
 
-    func tearDownTest() async throws {
-        guard inTest, let id = ephemeralStore?.identifier else { return }
+    func tearDownTest() {
+        guard inTest else { return }
         for window in windows { window.window?.close() }
         addons = nil
         ephemeralStore = nil
-        // The network process may still be releasing the popup's store.
-        // Retry only this test profile and only while WebKit reports it busy.
-        for attempt in 0..<18 {
-            try await Task.sleep(for: .milliseconds(220))
-            do {
-                try await WKWebsiteDataStore.remove(forIdentifier: id)
-                return
-            } catch {
-                let reason = error as NSError
-                guard reason.domain == "WKWebSiteDataStore", reason.code == 1, attempt < 17 else { throw error }
-            }
-        }
     }
 
     func application(_ application: NSApplication, open urls: [URL]) {
