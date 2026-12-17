@@ -156,8 +156,10 @@ struct StartPage: View {
             VStack(spacing: short ? 16 : 26) {
                 Spacer(minLength: 10)
                 if prefs.showClock && !short {
-                    Text(Date.now, format: .dateTime.hour().minute())
-                        .font(.system(size: 44, weight: .light, design: .rounded)).monospacedDigit()
+                    TimelineView(.everyMinute) { clock in
+                        Text(clock.date, format: .dateTime.hour().minute())
+                            .font(.system(size: 44, weight: .light, design: .rounded)).monospacedDigit()
+                    }
                 }
                 HStack(spacing: 8) {
                     if privateMode {
@@ -193,7 +195,7 @@ struct StartPage: View {
                     .stroke(prefs.palette.accent.opacity(focused ? 0.55 : 0), lineWidth: 1.3).allowsHitTesting(false))
                 .shadow(color: .black.opacity(0.06), radius: 25, y: 9)
                 if privateMode {
-                    Text("В этом окне история не сохраняется. Расширения и ИИ выключены.")
+                    Text("В этом окне история не сохраняется, а расширения отключены.")
                         .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 } else if prefs.showFavorites && !model.library.bookmarks.isEmpty {
                     HStack(alignment: .top, spacing: 10) {

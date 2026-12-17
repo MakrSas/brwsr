@@ -149,6 +149,7 @@ private enum SettingsTab: String, CaseIterable {
 private struct SettingsView: View {
     let model: WindowModel
     @Bindable var library: Library
+    @Environment(\.locale) private var locale
     @State private var section: SettingsTab = .style
     @State private var deleting = false
     @State private var isClearing = false
@@ -284,13 +285,14 @@ private struct SettingsView: View {
     }
 
     @ViewBuilder private var data: some View {
-        Section("Имена загрузок") {
-            Picker("Безымянные файлы", selection: $library.preferences.nameMode) {
-                ForEach(NameMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+        if Naming.policy(isPrivate: model.isPrivate, locale: locale).offersIntelligence {
+            Section("Имена загрузок") {
+                Picker("Безымянные файлы", selection: $library.preferences.nameMode) {
+                    ForEach(NameMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+                Text("По выбору Apple Intelligence предложит имя для файлов вроде download.pdf по тексту ссылки, заголовку страницы и типу файла. Обработка на этом Mac. Имя можно изменить перед сохранением.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            Text(Naming.availability).font(.callout.weight(.medium))
-            Text("Для имён вроде download.pdf используем заголовки страницы, текст ссылки и тип файла. ИИ работает на Mac. Если он недоступен, подставляется короткое название по контексту. Подтверди или измени его перед сохранением.")
-                .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         Section("Конфиденциальность") {
             Toggle("Вести историю посещений", isOn: $library.preferences.rememberHistory)

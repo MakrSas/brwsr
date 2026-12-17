@@ -5,17 +5,16 @@ import Observation
 import WebKit
 
 enum Naming {
-    static var availability: String {
-        if #available(macOS 26, *) {
-            switch SystemLanguageModel.default.availability {
-            case .available: return "Системная модель доступна"
-            case .unavailable(.deviceNotEligible): return "Модель не поддерживается этим Mac"
-            case .unavailable(.appleIntelligenceNotEnabled): return "Apple Intelligence отключён"
-            case .unavailable(.modelNotReady): return "Системная модель ещё не готова"
-            default: return "Модель недоступна"
+    /// SwiftUI observes the system model directly. This is recomputed again
+    /// at download time, not cached from the last visit to Settings.
+    static func policy(isPrivate: Bool = false, locale: Locale = .current) -> NamingPolicy {
+        if !isPrivate, #available(macOS 26, *) {
+            let model = SystemLanguageModel.default
+            if case .available = model.availability {
+                return .init(available: true, localeSupported: model.supportsLocale(locale), isPrivate: false)
             }
         }
-        return "Локальный ИИ требует macOS 26"
+        return .init(available: false, localeSupported: false, isPrivate: isPrivate)
     }
 
     /// The session has no tools or network access. No URLs with query strings,
@@ -25,10 +24,11 @@ enum Naming {
             return SuggestedFilename.cleanSource(original)
         }
         if #available(macOS 26, *), mode == .intelligent,
-           SystemLanguageModel.default.isAvailable, let encoded = try? JSONEncoder().encode(context),
+           policy().offersIntelligence, let encoded = try? JSONEncoder().encode(context),
            let input = String(data: encoded, encoding: .utf8) {
             let generated = await withTaskGroup(of: String?.self, returning: String?.self) { group in
                 group.addTask {
+                    guard !Task.isCancelled, policy().offersIntelligence else { return nil }
                     let session = LanguageModelSession(instructions: """
                     Produce a short descriptive filename stem, two to six words, in the language
                     of the title. No punctuation, paths, extension, commentary or personal data.
@@ -44,7 +44,7 @@ enum Naming {
                 group.cancelAll()
                 return first ?? nil
             }
-            if let generated, generated.count <= 82, !generated.contains("\n"),
+            if policy().offersIntelligence, let generated, generated.count <= 82, !generated.contains("\n"),
                !generated.contains("/"), !generated.contains(":"),
                !SuggestedFilename.isGeneric(generated) {
                 return SuggestedFilename.propose(original: original, stem: generated)
@@ -129,14 +129,15 @@ final class Downloads: NSObject, WKDownloadDelegate {
             completionHandler(nil)
             return
         }
-        let mode = owner.isPrivate ? NameMode.original : owner.library.preferences.nameMode
+        let mode = Naming.policy(isPrivate: owner.isPrivate).effective(owner.library.preferences.nameMode)
         Task { @MainActor [weak self] in
             guard let self, item.active else { completionHandler(nil); return }
             let original = SuggestedFilename.cleanSource(suggestedFilename)
             var name = original
             if mode != .original && SuggestedFilename.isGeneric(original) {
                 let info = await context(item, response: response)
-                name = await Naming.suggest(original, context: info, mode: mode)
+                let current = Naming.policy(isPrivate: owner.isPrivate).effective(owner.library.preferences.nameMode)
+                name = await Naming.suggest(original, context: info, mode: current)
             }
             item.filename = name
             guard item.active, owner.window != nil else { completionHandler(nil); return }

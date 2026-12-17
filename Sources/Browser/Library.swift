@@ -53,10 +53,6 @@ enum IconChoice: String, Codable, CaseIterable {
     case standard = "Оригинал", midnight = "Ночь", glacier = "Лёд", custom = "Своя"
 }
 
-enum NameMode: String, Codable, CaseIterable {
-    case original = "Как на сайте", context = "По контексту", intelligent = "Локальный ИИ"
-}
-
 struct Preferences: Codable {
     var theme: Theme = .automatic
     var palette: Palette = .coral
@@ -64,7 +60,7 @@ struct Preferences: Codable {
     var layout: Layout = .top
     var icon: IconChoice = .standard
     var engine: SearchProvider = .duck
-    var nameMode: NameMode = .intelligent
+    var nameMode: NameMode = .context
     var compact = false
     var animate = true
     var showHome = true
