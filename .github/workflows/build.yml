@@ -46,7 +46,8 @@ jobs:
         run: python3 Scripts/smoke.py
 
       - name: Install pinned disk image layout tools
-        run: python3 -m pip install --no-deps --only-binary=:all: --require-hashes -r Scripts/dmg-requirements.txt
+        run: |
+          python3 -m pip install --no-deps --only-binary=:all: --require-hashes -r Scripts/dmg-requirements.txt
 
       - name: Mount, verify and launch the disk image
         run: |
